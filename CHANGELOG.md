@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Changed
+
+- Requires `robot_lab` 0.6.3 or newer (adds the `RobotLab::Delegate` tool and binds each tool in a robot's `local_tools` to that robot on every run).
+
 ### Fixed
 
 - **`NetworkAdapter` now works with a real `RobotLab::Network`.** `Network#run` returns a `SimpleFlow::Result`, so the reply is read from `result.value.last_text_content`; duck-typed networks whose result answers `last_text_content` directly still work. Previously every real network task failed with `NoMethodError`.
