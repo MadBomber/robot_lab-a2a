@@ -89,6 +89,6 @@ HEREDOC
 # ---------------------------------------------------------------------------
 puts '=== Verification ==='
 all_completed = task_ids.all? do |id|
-  client.get_task(id).status.state == 'completed'
+  client.get_task(id).status.state == A2A::Models::Types::TaskState::COMPLETED
 end
 puts(all_completed ? 'All tasks completed. PASS' : 'Some tasks did not complete. FAIL')

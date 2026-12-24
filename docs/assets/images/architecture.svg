@@ -27,11 +27,11 @@
   <rect x="24" y="154" width="88" height="26" rx="5" fill="#2a1f50" stroke="#7755cc" stroke-width="1"/>
   <text x="68" y="171" text-anchor="middle" fill="#ccaaff" font-family="Roboto Mono, monospace" font-size="9">curl / HTTP</text>
 
-  <!-- tasks/send -->
+  <!-- RPC methods -->
   <rect x="24" y="200" width="88" height="50" rx="5" fill="#1e1440" stroke="#5533aa" stroke-width="1" stroke-dasharray="4,2"/>
-  <text x="68" y="215" text-anchor="middle" fill="#aa88ee" font-family="Roboto Mono, monospace" font-size="8">tasks/send</text>
-  <text x="68" y="228" text-anchor="middle" fill="#8866cc" font-family="Roboto Mono, monospace" font-size="8">tasks/get</text>
-  <text x="68" y="241" text-anchor="middle" fill="#8866cc" font-family="Roboto Mono, monospace" font-size="8">tasks/cancel</text>
+  <text x="68" y="215" text-anchor="middle" fill="#aa88ee" font-family="Roboto Mono, monospace" font-size="8">SendMessage</text>
+  <text x="68" y="228" text-anchor="middle" fill="#8866cc" font-family="Roboto Mono, monospace" font-size="8">GetTask</text>
+  <text x="68" y="241" text-anchor="middle" fill="#8866cc" font-family="Roboto Mono, monospace" font-size="8">CancelTask</text>
 
   <!-- input_required round-trip note -->
   <rect x="24" y="268" width="88" height="44" rx="5" fill="#2a1040" stroke="#cc44bb" stroke-width="1" stroke-dasharray="4,2"/>
@@ -41,7 +41,7 @@
 
   <!-- agentCard -->
   <rect x="24" y="328" width="88" height="26" rx="5" fill="#1e1440" stroke="#5533aa" stroke-width="1" stroke-dasharray="4,2"/>
-  <text x="68" y="345" text-anchor="middle" fill="#aa88ee" font-family="Roboto Mono, monospace" font-size="8">GET agentCard</text>
+  <text x="68" y="345" text-anchor="middle" fill="#aa88ee" font-family="Roboto Mono, monospace" font-size="8">GET agent-card</text>
 
   <!-- ══════════════════════════════════════════════════════════════
        HTTP LAYER — simple_a2a  (col 2)

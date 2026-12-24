@@ -6,7 +6,7 @@ module RobotLab
     #
     # Instead of blocking a terminal, it pushes an input_required event through
     # the event_queue so the RobotAdapter can call task.require_input! and
-    # emit_status(final: true), then blocks on answer_queue until the A2A client
+    # emit_status, then blocks on answer_queue until the A2A client
     # resumes the task with another message.
     #
     # Inject before robot.run() via RobotAdapter — do not use directly.

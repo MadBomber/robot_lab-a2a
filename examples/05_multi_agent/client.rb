@@ -78,8 +78,8 @@ puts
 # ---------------------------------------------------------------------------
 puts '=== Verification ==='
 
-headline_ok  = headline_task.status.state == 'completed'
-tags_ok      = tags_task.status.state == 'completed'
+headline_ok  = headline_task.status.state == A2A::Models::Types::TaskState::COMPLETED
+tags_ok      = tags_task.status.state == A2A::Models::Types::TaskState::COMPLETED
 distinct_ok  = headline_reply != tags_reply
 headline_cap = headline_reply.match?(/\A[A-Z]/)
 tags_hash    = tags_reply.include?('#')

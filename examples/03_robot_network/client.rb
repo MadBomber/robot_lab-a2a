@@ -64,7 +64,7 @@ end
 puts '=== Verification ==='
 checks = results.map do |r|
   output = r[:output]
-  completed  = r[:task].status.state == 'completed'
+  completed  = r[:task].status.state == A2A::Models::Types::TaskState::COMPLETED
   analysed   = output.match?(/\[analysed:/i)
   formatted  = output.match?(/[A-Z]/)
   summarised = output.start_with?('SUMMARY')

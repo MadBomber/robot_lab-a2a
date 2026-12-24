@@ -8,6 +8,9 @@ module RobotLab
     # per-robot queue injection across all network robots, planned for a future
     # release. Wrap individual robots with RobotAdapter for interactive flows.
     class NetworkAdapter < ::A2A::Server::AgentExecutor
+      include TaskReply
+      include CancellableRun
+
       # :reek:ControlParameter -- interactive is only validated here; anything
       # but :none is rejected with a pointer to RobotAdapter.
       def initialize(network, interactive: :none)
@@ -28,14 +31,7 @@ module RobotLab
         context.emit_status
 
         input_text = context.message.text_content
-        reply      = extract_reply(@network.run(message: input_text))
-
-        artifact = ::A2A::Models::Artifact.new(
-          parts: [::A2A::Models::Part.text(reply.to_s)],
-          name: 'reply'
-        )
-        context.task.complete!(artifacts: [artifact])
-        context.emit_status(final: true)
+        run_to_completion(context) { extract_reply(@network.run(message: input_text)) }
       end
 
       private

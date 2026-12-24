@@ -31,7 +31,7 @@ If you are working directly in this repo or have a local checkout of `robot_lab-
 gem "robot_lab-a2a", path: "../robot_lab-a2a"
 ```
 
-The gem also depends on `simple_a2a`. For interactive resume support (`input_required`/resume lifecycle), you need a build of `simple_a2a` that includes `ResumeContext` (the bundled examples name `simple_a2a` >= 0.3.1). If your local copy is newer than the released gem, use a path dependency for that too:
+The gem also depends on `simple_a2a` 1.0 or newer, which implements A2A 1.0. To work against a local checkout of it, use a path dependency for that too:
 
 ```ruby
 gem "simple_a2a", path: "../simple_a2a"
@@ -67,14 +67,14 @@ require_relative "my_robot"
 
 robot = GreeterRobot.new
 
-RobotLab::A2A::Server.new(port: 7000)
+RobotLab::A2A::Server.new(port: 9292)
   .add_robot(robot, name: "Greeter", description: "Returns a greeting")
   .run
 ```
 
 ```bash
 bundle exec ruby server.rb
-# serves http://localhost:7000 until interrupted (the server prints nothing on startup)
+# serves http://localhost:9292 until interrupted (the server prints nothing on startup)
 ```
 
 ### 3. Send a task
@@ -84,20 +84,23 @@ The server exposes each robot at its DNS-label path. `GreeterRobot` registered a
 Requests are JSON-RPC 2.0 POSTs to that path; the A2A method name goes in the body:
 
 ```bash
-curl -X POST http://localhost:7000/greeter \
+curl -X POST http://localhost:9292/greeter \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc": "2.0", "id": "1", "method": "tasks/send",
-       "params": {"message": {"role": "user", "parts": [{"text": "Hello!"}]}}}'
+  -H "A2A-Version: 1.0" \
+  -d '{"jsonrpc": "2.0", "id": "1", "method": "SendMessage",
+       "params": {"message": {"messageId": "m1", "role": "ROLE_USER", "parts": [{"text": "Hello!"}]}}}'
 ```
 
-`tasks/send` returns a single JSON-RPC response whose `result` is the task: `result.status.state` is `"completed"` and the robot's reply is the text part of `result.artifacts[0]` (the artifact is named `"reply"`). To receive SSE status events instead, use the `tasks/sendSubscribe` method with the same `params`.
+`SendMessage` returns a single JSON-RPC response whose `result.task` is the task: `result.task.status.state` is `"TASK_STATE_COMPLETED"` and the robot's reply is the text part of `result.task.artifacts[0]` (the artifact is named `"reply"`). To receive SSE events instead, use the `SendStreamingMessage` method with the same `params`; the reply arrives as an `artifactUpdate` event just before the final `statusUpdate`.
+
+A request without an `A2A-Version` header is treated as A2A 0.3, as the specification requires. Clients of that version are served too, with the 0.3 method and state names (`message/send`, `"completed"`).
 
 ### 4. Inspect the agent card
 
-Every registered agent exposes its agent card at `agentCard` under its path (via `simple_a2a`):
+Every registered agent exposes its agent card at `.well-known/agent-card.json` under its path (via `simple_a2a`):
 
 ```bash
-curl http://localhost:7000/greeter/agentCard
+curl -H "A2A-Version: 1.0" http://localhost:9292/greeter/.well-known/agent-card.json
 ```
 
 ## What's next

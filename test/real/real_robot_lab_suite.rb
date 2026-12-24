@@ -43,7 +43,7 @@ class RealRobotLabSuite < Minitest::Test
 
     RobotLab::A2A::NetworkAdapter.new(network).call(context)
 
-    assert_equal 'completed', context.task.state
+    assert_equal A2A::Models::Types::TaskState::COMPLETED, context.task.state
     assert_equal 'network says hi', context.task.artifacts.first.parts.first.text
   end
 
@@ -106,7 +106,7 @@ class RealRobotLabSuite < Minitest::Test
     task      = run_adapter(robot, :a2a_tool)
     roundtrip = A2A::Models::Task.from_hash(JSON.parse(JSON.generate(task.to_h)))
 
-    assert_equal 'failed', task.state
+    assert_equal A2A::Models::Types::TaskState::FAILED, task.state
     assert_instance_of A2A::Models::Message, task.status.message
     assert_equal 'stop before model', roundtrip.status.message.text_content
   end
@@ -131,7 +131,7 @@ class RealRobotLabSuite < Minitest::Test
   end
 
   def new_context
-    task = A2A::Models::Task.new(status: A2A::Models::TaskStatus.new(state: 'submitted'))
+    task = A2A::Models::Task.new(status: A2A::Models::TaskStatus.new(state: A2A::Models::Types::TaskState::SUBMITTED))
     A2A::Server::Context.new(
       task: task,
       message: A2A::Models::Message.user('hello'),
