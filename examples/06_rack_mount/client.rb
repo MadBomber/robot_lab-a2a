@@ -75,7 +75,7 @@ puts '=== Verification ==='
 
 health_ok = health_response.code == '200'
 status_ok = health_body['status'] == 'ok'
-task_ok   = task.status.state == 'completed'
+task_ok   = task.status.state == A2A::Models::Types::TaskState::COMPLETED
 reply_ok  = reply.include?('HELLO')
 
 puts <<~HEREDOC

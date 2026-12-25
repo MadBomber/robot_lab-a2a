@@ -13,7 +13,7 @@
 #
 # This demo shows the full two-turn flow: the robot enters input_required when
 # the injected tool is called; the client resumes using the same task ID; the
-# robot unblocks and completes the task (requires simple_a2a >= 0.3.1).
+# robot unblocks and completes the task.
 #
 # AskUserTool is invoked with optional choices: and default: params. These are
 # formatted into the input_required status message as a numbered choice list

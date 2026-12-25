@@ -2,7 +2,8 @@
 
 module RobotLab
   module A2A
-    # Tracks live robot threads for in-progress interactive runs.
+    # Tracks the live threads of in-progress runs. Only interactive runs have
+    # queues.
     # Keyed by A2A task_id. Entries are removed when the robot thread finishes.
     #
     # :reek:InstanceVariableAssumption -- @mutex and @entries are class-level

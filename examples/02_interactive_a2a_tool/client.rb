@@ -20,10 +20,6 @@
 #   Turn 2 — client reads the prompt and sends a follow-up with task_id: pointing
 #             at the same task. The adapter resumes the robot thread with the
 #             answer, the robot completes, and the task reaches "completed".
-#
-# Note: Turn 2 requires simple_a2a >= 0.3.1 to route the follow-up to the
-# waiting robot thread via a ResumeContext. With earlier versions Turn 1 still
-# demonstrates the input_required suspension.
 
 require_relative '../common_config'
 
@@ -67,7 +63,7 @@ puts "  State:   #{state1}"
 puts "  Question: #{question}" if question
 puts
 
-if state1 != 'input_required'
+if state1 != A2A::Models::Types::TaskState::INPUT_REQUIRED
   puts "Expected input_required — got #{state1.inspect}."
   puts 'The robot may not have an AskUserTool injected (check server interactive: mode).'
   exit 1
@@ -91,9 +87,8 @@ begin
     task_id: task1.id
   )
 
-  state2    = task2.status.state
-  reply     = task2.artifacts&.first&.parts&.first&.text
-  new_task  = task2.id != task1.id # simple_a2a created a fresh task instead of resuming
+  state2 = task2.status.state
+  reply  = task2.artifacts&.first&.parts&.first&.text
 
   puts "  Task ID: #{task2.id}"
   puts "  State:   #{state2}"
@@ -104,41 +99,29 @@ begin
   puts
 
   puts '=== Verification ==='
-  if new_task
-    puts <<~HEREDOC
-        Turn 1 returned input_required : PASS
-        Turn 2 skipped — server created a new task instead of resuming
-              (simple_a2a >= 0.3.1 required for full two-turn resume)
+  turn1_ok   = state1 == A2A::Models::Types::TaskState::INPUT_REQUIRED
+  turn2_ok   = state2 == A2A::Models::Types::TaskState::COMPLETED
+  reply_ok   = reply&.include?('Alice')
+  choices_ok = question&.include?('1. Alice')
+  default_ok = question&.include?('Default: Friend')
 
-      Turn 1 passed. Upgrade simple_a2a to >= 0.3.1 for the full two-turn demo.
-    HEREDOC
-  else
-    turn1_ok   = state1 == 'input_required'
-    turn2_ok   = state2 == 'completed'
-    reply_ok   = reply&.include?('Alice')
-    choices_ok = question&.include?('1. Alice')
-    default_ok = question&.include?('Default: Friend')
+  puts <<~HEREDOC
+      Turn 1 returned input_required   : #{turn1_ok   ? 'PASS' : 'FAIL'}
+      Prompt contains numbered choices : #{choices_ok ? 'PASS' : 'FAIL'}
+      Prompt shows default value       : #{default_ok ? 'PASS' : 'FAIL'}
+      Turn 2 completed after answer    : #{turn2_ok   ? 'PASS' : 'FAIL'}
+      Reply mentions the caller name   : #{reply_ok   ? 'PASS' : 'FAIL'}
 
-    puts <<~HEREDOC
-        Turn 1 returned input_required   : #{turn1_ok   ? 'PASS' : 'FAIL'}
-        Prompt contains numbered choices : #{choices_ok ? 'PASS' : 'FAIL'}
-        Prompt shows default value       : #{default_ok ? 'PASS' : 'FAIL'}
-        Turn 2 completed after answer    : #{turn2_ok   ? 'PASS' : 'FAIL'}
-        Reply mentions the caller name   : #{reply_ok   ? 'PASS' : 'FAIL'}
+  HEREDOC
 
-    HEREDOC
-
-    all_ok = turn1_ok && turn2_ok && reply_ok && choices_ok && default_ok
-    puts(all_ok ? 'All assertions passed.' : 'One or more assertions failed.')
-  end
+  all_ok = turn1_ok && turn2_ok && reply_ok && choices_ok && default_ok
+  puts(all_ok ? 'All assertions passed.' : 'One or more assertions failed.')
 rescue A2A::Error => e
   puts <<~HEREDOC
       A2A error on Turn 2: #{e.message}
 
     === Verification ===
-      Turn 1 returned input_required : #{state1 == 'input_required' ? 'PASS' : 'FAIL'}
-      Turn 2 skipped (server does not yet support resume via task_id)
-
-    Turn 1 passed. Upgrade simple_a2a to >= 0.3.1 for full two-turn demo.
+      Turn 1 returned input_required : #{state1 == A2A::Models::Types::TaskState::INPUT_REQUIRED ? 'PASS' : 'FAIL'}
+      Turn 2 completed after answer  : FAIL
   HEREDOC
 end

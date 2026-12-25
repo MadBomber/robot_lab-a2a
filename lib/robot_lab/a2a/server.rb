@@ -11,19 +11,19 @@ module RobotLab
     # @example Basic usage
     #   server = RobotLab::A2A::Server.new
     #   server.add_robot(my_robot)
-    #   server.run(port: 9292)
+    #   server.run
     #
     # @example Interactive robot (AskUser bridged to A2A input_required)
     #   server = RobotLab::A2A::Server.new(interactive: :a2a_tool)
     #   server.add_robot(my_robot)
-    #   server.run(port: 9292)
+    #   server.run
     #
     # @example Multiple agents
     #   server = RobotLab::A2A::Server.new
     #   server.add_robot(analyst, path: "/analyst")
     #   server.add_robot(writer,  path: "/writer")
     #   server.add_network(pipeline, name: "pipeline", path: "/pipeline")
-    #   server.run(port: 9292)
+    #   server.run
     #
     # @example Rack/Rails mount
     #   map "/agents" do
@@ -116,14 +116,10 @@ module RobotLab
           name: name,
           description: description,
           version: DEFAULT_VERSION,
-          capabilities: ::A2A::Models::AgentCapabilities.new,
-          skills: [::A2A::Models::AgentSkill.new(name: 'chat', description: 'General conversation')],
-          interfaces: [
-            ::A2A::Models::AgentInterface.new(
-              type: 'A2A',
-              url: "http://#{@host}:#{@port}#{path}",
-              version: DEFAULT_VERSION
-            )
+          capabilities: ::A2A::Models::AgentCapabilities.new(streaming: true),
+          skills: [::A2A::Models::AgentSkill.new(name: 'chat', description: 'General conversation', tags: ['chat'])],
+          supported_interfaces: [
+            ::A2A::Models::AgentInterface.new(url: "http://#{@host}:#{@port}#{path}")
           ]
         )
       end

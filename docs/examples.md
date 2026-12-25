@@ -61,7 +61,7 @@ bundle exec ruby examples/01_sync_robot/client.rb
 **What it shows:**
 
 - `Server.new(host:, port:)` + `add_robot(...)` + `run` pattern
-- `A2A.client(url:)` discovering the agent card, then `send_task` (a `tasks/send` call) for each of three messages
+- `A2A.client(url:)` discovering the agent card, then `send_task` (a `SendMessage` call) for each of three messages
 - Reading the reply from the completed task's first artifact, then `list_tasks` and `get_task`
 
 **Expected output (client):**
@@ -73,21 +73,21 @@ Description: Transforms every message: upcases it and reports character count
 Skills:      chat
 
 === Sending Tasks ===
-[completed]
+[TASK_STATE_COMPLETED]
   sent: "hello from robot_lab-a2a"
   got:  "HELLO FROM ROBOT_LAB-A2A  [24 chars, processed by EchoRobot]"
 
 ...two more tasks...
 
 === Task List ===
-  <task-id>  state=completed
-  <task-id>  state=completed
-  <task-id>  state=completed
+  <task-id>  state=TASK_STATE_COMPLETED
+  <task-id>  state=TASK_STATE_COMPLETED
+  <task-id>  state=TASK_STATE_COMPLETED
   Total: 3
 
 === Retrieve Task ===
 id:    <task-id>
-state: completed
+state: TASK_STATE_COMPLETED
 reply: "HELLO FROM ROBOT_LAB-A2A  [24 chars, processed by EchoRobot]"
 
 === Verification ===
@@ -100,8 +100,8 @@ All tasks completed. PASS
 
 **Two-turn flow:**
 
-1. Client sends initial task → server starts robot thread → robot calls `AskUserTool#execute(question: "What is your name?", choices: [...], default: "Friend")` → `send_task` returns the task in state `input_required`, with the formatted prompt as its status message.
-2. Client calls `send_task` again with `task_id:` set to that task's ID and the user's answer → `AskUserTool` unblocks → robot continues → the same task comes back in state `completed`.
+1. Client sends initial task → server starts robot thread → robot calls `AskUserTool#execute(question: "What is your name?", choices: [...], default: "Friend")` → `send_task` returns the task in state `TASK_STATE_INPUT_REQUIRED`, with the formatted prompt as its status message.
+2. Client calls `send_task` again with `task_id:` set to that task's ID and the user's answer → `AskUserTool` unblocks → robot continues → the same task comes back in state `TASK_STATE_COMPLETED`.
 
 **What it shows:**
 
@@ -120,7 +120,7 @@ Description: Asks your name before composing a personalised greeting
   Sending topic: 'the A2A protocol'
 
   Task ID: <task-id>
-  State:   input_required
+  State:   TASK_STATE_INPUT_REQUIRED
   Question: What is your name?
   1. Alice
   2. Bob
@@ -131,7 +131,7 @@ Description: Asks your name before composing a personalised greeting
   Answering: 'Alice'
 
   Task ID: <task-id>
-  State:   completed
+  State:   TASK_STATE_COMPLETED
   Reply:   Hello, Alice! You wanted to know about: the A2A protocol
 
 === Verification ===
@@ -169,7 +169,7 @@ Skills:      chat
 === Pipeline Results ===
 Input:  "the quick brown fox jumps over the lazy dog"
 Output: "SUMMARY → [Analysed: 9 Words] The Quick Brown Fox Jumps Over The Lazy Dog"
-State:  completed
+State:  TASK_STATE_COMPLETED
 
 ...two more documents...
 
@@ -198,8 +198,6 @@ All pipeline checks passed.
 - `interactive: :io_bridge` server setup
 - A robot written against plain Ruby IO, with no A2A-specific code
 - The same two-turn `task_id` resume pattern as `:a2a_tool`
-
-**Note:** Turn 2 requires a `simple_a2a` build with `ResumeContext` support (>= 0.3.1). On older versions the client still demonstrates Turn 1's `input_required` suspension.
 
 ## 05_multi_agent
 

@@ -13,7 +13,7 @@ Three modes are available. Choose based on how your robot is implemented.
 The default. The robot receives the initial text message, runs to completion, and returns a single reply. No user interaction occurs during execution.
 
 ```ruby
-RobotLab::A2A::Server.new(port: 7000)            # interactive: :none is the default
+RobotLab::A2A::Server.new(port: 9292)            # interactive: :none is the default
   .add_robot(robot, name: "Summariser", description: "Summarises text")
   .run
 ```
@@ -29,10 +29,11 @@ The adapter injects an `AskUserTool` instance into `robot.local_tools` at the st
 **Turn 1 — initial request:**
 
 ```bash
-curl -X POST http://localhost:7000/planner \
+curl -X POST http://localhost:9292/planner \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc": "2.0", "id": "1", "method": "tasks/send",
-       "params": {"message": {"role": "user", "parts": [{"text": "Plan a trip"}]}}}'
+  -H "A2A-Version: 1.0" \
+  -d '{"jsonrpc": "2.0", "id": "1", "method": "SendMessage",
+       "params": {"message": {"messageId": "m1", "role": "ROLE_USER", "parts": [{"text": "Plan a trip"}]}}}'
 ```
 
 The server starts the robot on a new Thread, keyed in `Registry` by the A2A task ID. When the robot calls `AskUser`, `AskUserTool#execute`:
@@ -40,26 +41,27 @@ The server starts the robot on a new Thread, keyed in `Registry` by the A2A task
 1. Pushes `{type: :ask, prompt: <agent message "Where do you want to go?">}` onto `event_queue`.
 2. Blocks on `answer_queue`.
 
-The `tasks/send` response is the task in state `input_required`: `result.id` is the task ID and `result.status.message` carries the prompt text.
+The `SendMessage` response is the task in state `TASK_STATE_INPUT_REQUIRED`: `result.task.id` is the task ID and `result.task.status.message` carries the prompt text.
 
 **Turn 2 — resume:**
 
 ```bash
-curl -X POST http://localhost:7000/planner \
+curl -X POST http://localhost:9292/planner \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc": "2.0", "id": "2", "method": "tasks/send",
+  -H "A2A-Version: 1.0" \
+  -d '{"jsonrpc": "2.0", "id": "2", "method": "SendMessage",
        "params": {
-         "id": "<task-id-from-turn-1>",
-         "message": {"role": "user", "parts": [{"text": "Paris"}]}
+         "message": {"messageId": "m2", "taskId": "<task-id-from-turn-1>",
+                     "role": "ROLE_USER", "parts": [{"text": "Paris"}]}
        }}'
 ```
 
-Because `params.id` names an `input_required` task, `simple_a2a` hands the executor a `ResumeContext` (resume is only available through `tasks/send`; `tasks/sendSubscribe` always starts a new task). The adapter looks up the task in `Registry`, places `"Paris"` onto `answer_queue`, and the blocked `AskUserTool#execute` returns `"Paris"` to the robot. The robot continues. If it calls `AskUser` again, the cycle repeats. When the robot finishes, the response is the task in state `completed` with the reply as its artifact.
+Because `message.taskId` names an interrupted task, `simple_a2a` hands the executor a `ResumeContext` (`SendStreamingMessage` resumes a task the same way). The adapter looks up the task in `Registry`, places `"Paris"` onto `answer_queue`, and the blocked `AskUserTool#execute` returns `"Paris"` to the robot. The robot continues. If it calls `AskUser` again, the cycle repeats. When the robot finishes, the response is the task in state `TASK_STATE_COMPLETED` with the reply as its artifact.
 
 **Setup:**
 
 ```ruby
-RobotLab::A2A::Server.new(interactive: :a2a_tool, port: 7000)
+RobotLab::A2A::Server.new(interactive: :a2a_tool, port: 9292)
   .add_robot(robot, name: "Planner", description: "Plans trips interactively")
   .run
 ```
@@ -68,8 +70,6 @@ RobotLab::A2A::Server.new(interactive: :a2a_tool, port: 7000)
 
 - `robot.run(text)` — entry point.
 - `robot.local_tools` — `Array` reader backed by the instance variable `@local_tools`, which the adapter replaces with a copy that has `AskUserTool` appended.
-
-**Important:** Interactive resume requires a build of `simple_a2a` that includes `ResumeContext` support. See [Getting Started — Installation](getting-started.md#installation) for the path dependency pattern.
 
 ## `:io_bridge` mode
 
@@ -83,7 +83,7 @@ For robots that communicate via raw Ruby IO (`puts`/`gets`) rather than the `Ask
 The two-turn client pattern is identical to `:a2a_tool`.
 
 ```ruby
-RobotLab::A2A::Server.new(interactive: :io_bridge, port: 7000)
+RobotLab::A2A::Server.new(interactive: :io_bridge, port: 9292)
   .add_robot(robot, name: "IO Robot", description: "Uses gets/puts for interaction")
   .run
 ```
@@ -92,8 +92,6 @@ RobotLab::A2A::Server.new(interactive: :io_bridge, port: 7000)
 
 - `robot.input=` / `robot.output=` — settable IO attributes.
 - The robot must use `@input.gets` and `@output.puts` (or equivalent) rather than `$stdin`/`$stdout` directly.
-
-**Important:** Interactive resume requires `simple_a2a` with `ResumeContext` support.
 
 ## Choosing a mode
 
@@ -107,4 +105,4 @@ When in doubt, start with `:none`. Upgrade to `:a2a_tool` if your robot uses `As
 
 ## Cancelling an in-progress task
 
-While a robot is suspended waiting on `answer_queue` (i.e. between an `input_required` event and the client's resume), the A2A client may send `tasks/cancel` instead of resuming. `RobotAdapter#cancel` looks the task up in `Registry` by task ID, kills the robot thread with `Thread#kill`, and removes the entry from `Registry` before delegating to the default `AgentExecutor#cancel` behaviour. If no entry is found (e.g. the task already completed or was never interactive), `cancel` is a no-op aside from the default behaviour.
+An A2A client may send `CancelTask` while a robot is working, or while it is suspended waiting for an answer. Every run, including `:none` mode and networks, has a thread listed in `Registry` under its task ID. Cancelling kills that thread with `Thread#kill`, removes the entry and marks the task `TASK_STATE_CANCELED`. A `SendMessage` request still waiting for the run returns the canceled task. The robot stops wherever it is, so work it does outside the process, such as a request already sent, is not undone.

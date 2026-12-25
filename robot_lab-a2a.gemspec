@@ -36,5 +36,5 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency 'rack'
   spec.add_dependency 'robot_lab', '~> 0.6', '>= 0.6.3'
-  spec.add_dependency 'simple_a2a', '~> 0.3'
+  spec.add_dependency 'simple_a2a', '~> 1.0'
 end

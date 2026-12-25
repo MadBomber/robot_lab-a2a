@@ -2,10 +2,16 @@
 
 ### Changed
 
+- **Breaking: requires `simple_a2a` 1.0, and so speaks A2A 1.0.** Clients now see the 1.0 method names (`SendMessage`, `SendStreamingMessage`, `CancelTask`), state names (`TASK_STATE_COMPLETED`, `TASK_STATE_INPUT_REQUIRED`) and roles (`ROLE_USER`). To resume an interactive task, name it in `message.taskId`. The older `tasks/send` family is gone; A2A 0.3 clients are still served. See the `simple_a2a` 1.0.0 changelog for the client-side migration.
+- Agent cards use `supportedInterfaces`, tag the `chat` skill and declare `streaming: true`.
+- Interactive tasks can be resumed with `SendStreamingMessage` as well as `SendMessage`.
+- The reply artifact is emitted before the final status, so a streaming client that stops at the completed status has already received it.
 - Requires `robot_lab` 0.6.3 or newer (adds the `RobotLab::Delegate` tool and binds each tool in a robot's `local_tools` to that robot on every run).
 
 ### Fixed
 
+- **Canceling a working robot or network stops it.** In `:none` mode and for networks the run used to continue and overwrite the canceled task as completed; in the interactive modes the original request never returned. Every run now has its own thread, which `CancelTask` kills.
+- The getting-started and interactive-modes guides use port 9292 instead of 7000, which the macOS AirPlay Receiver occupies.
 - **`NetworkAdapter` now works with a real `RobotLab::Network`.** `Network#run` returns a `SimpleFlow::Result`, so the reply is read from `result.value.last_text_content`; duck-typed networks whose result answers `last_text_content` directly still work. Previously every real network task failed with `NoMethodError`.
 - **Robot tools are offered to the model.** `RobotAdapter` calls `robot.run(text, tools: :inherit)` when the robot's `run` accepts a `tools:` keyword. Core `Robot#run` defaults to `tools: :none`, so the injected `AskUserTool` (`:a2a_tool`) and core `AskUser` (`:io_bridge`) were never sent to the model. Applies in `:none` mode too.
 - **Interactive teardown restores the robot.** `:a2a_tool` puts back the robot's original `local_tools` (a displaced `RobotLab::AskUser` used to be lost after the first run); `:io_bridge` restores the previous `input`/`output` instead of setting them to `nil`.

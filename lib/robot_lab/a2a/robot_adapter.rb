@@ -22,6 +22,9 @@ module RobotLab
     # :reek:RepeatedConditional -- @interactive is the adapter's mode switch;
     # run, setup and teardown each dispatch on it once.
     class RobotAdapter < ::A2A::Server::AgentExecutor
+      include TaskReply
+      include CancellableRun
+
       VALID_MODES = %i[none a2a_tool io_bridge].freeze
 
       def initialize(robot, interactive: :none)
@@ -46,16 +49,6 @@ module RobotLab
         end
       end
 
-      def cancel(context)
-        task_id = context.task.id
-        entry   = Registry.fetch(task_id)
-        if entry
-          entry.thread.kill
-          Registry.delete(task_id)
-        end
-        super
-      end
-
       private
 
       # ── :none mode ────────────────────────────────────────────
@@ -66,13 +59,7 @@ module RobotLab
         context.task.start!
         context.emit_status
 
-        reply    = run_robot(@robot, input_text).reply
-        artifact = ::A2A::Models::Artifact.new(
-          parts: [::A2A::Models::Part.text(reply.to_s)],
-          name: 'reply'
-        )
-        context.task.complete!(artifacts: [artifact])
-        context.emit_status(final: true)
+        run_to_completion(context) { run_robot(@robot, input_text).reply }
       end
 
       # ── interactive modes ─────────────────────────────────────
@@ -86,8 +73,7 @@ module RobotLab
             entry.answer_queue.push(context.resume_message.text_content)
             monitor_task(context, entry, task_id)
           else
-            fail_task(context.task, 'No active session found for resumed task')
-            context.emit_status(final: true)
+            fail_task(context, 'No active session found for resumed task')
           end
         else
           start_interactive_run(context, input_text, task_id)
@@ -136,23 +122,25 @@ module RobotLab
       def monitor_task(context, entry, _task_id)
         event = entry.event_queue.pop
         task  = context.task
+        return if task.terminal? # canceled while the event was queued
+
         case event[:type]
         when :ask
           task.require_input!(message: event[:prompt])
+          context.emit_status
         when :done
-          artifact = ::A2A::Models::Artifact.new(
-            parts: [::A2A::Models::Part.text(event[:reply].to_s)],
-            name: 'reply'
-          )
-          task.complete!(artifacts: [artifact])
+          complete_with_reply(context, event[:reply])
         when :error
-          fail_task(task, event[:error].message)
+          fail_task(context, event[:error].message)
+        when :stopped
+          settle_canceled(task)
         end
-        context.emit_status(final: true)
       end
 
-      def fail_task(task, text)
-        task.fail!(message: failure_message(text))
+      # :reek:FeatureEnvy -- executor lifecycle: fails and emits on the given context.
+      def fail_task(context, text)
+        context.task.fail!(message: failure_message(text))
+        context.emit_status
       end
 
       # TaskStatus#message is an A2A Message, so failure text is wrapped in one.

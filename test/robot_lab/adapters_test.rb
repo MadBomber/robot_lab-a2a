@@ -19,6 +19,8 @@ module AdapterTestHelpers
 
     def start! = (@state = :running)
 
+    def terminal? = %i[completed failed cancelled].include?(@state)
+
     def complete!(**opts)
       (@state = :completed
        @artifacts = opts[:artifacts] || [])
@@ -51,7 +53,10 @@ module AdapterTestHelpers
       @emissions = []
     end
 
-    def emit_status(**opts) = @emissions << opts
+    # Records the task state each status event carried.
+    def emit_status = @emissions << @task.state
+
+    def emit_artifact(artifact, **) = @emissions << artifact
   end
 
   # Satisfies the is_a?(::A2A::Server::ResumeContext) check in run_interactive
@@ -203,15 +208,14 @@ module RobotLab
         refute_empty task.artifacts
       end
 
-      def test_call_none_emits_status_twice
+      def test_call_none_emits_the_reply_before_the_final_status
         adapter = RobotLab::A2A::RobotAdapter.new(MockRobot.new, interactive: :none)
         task    = MockTask.new('none-2')
         ctx     = MockContext.new(task: task, message: MockMessage.new('hi'))
 
         adapter.call(ctx)
 
-        assert_equal 2, ctx.emissions.size
-        assert ctx.emissions.last[:final]
+        assert_equal [:running, *task.artifacts, :completed], ctx.emissions
       end
 
       def test_call_none_requests_inherited_tools_when_run_accepts_tools
@@ -260,6 +264,41 @@ module RobotLab
         thread&.kill
       end
 
+      def test_a_reply_that_arrives_after_cancellation_is_dropped
+        adapter = RobotLab::A2A::RobotAdapter.new(MockRobot.new, interactive: :none)
+        task    = MockTask.new('late-1')
+        ctx     = MockContext.new(task: task, message: MockMessage.new('x'))
+        task.cancel!
+
+        adapter.send(:complete_with_reply, ctx, 'late')
+
+        assert_equal :cancelled, task.state
+        assert_empty ctx.emissions
+      end
+
+      def test_settle_canceled_marks_only_unfinished_tasks
+        adapter  = RobotLab::A2A::RobotAdapter.new(MockRobot.new, interactive: :none)
+        running  = MockTask.new('settle-1').tap(&:start!)
+        finished = MockTask.new('settle-2').tap(&:complete!)
+
+        [running, finished].each { |task| adapter.send(:settle_canceled, task) }
+
+        assert_equal %i[cancelled completed], [running.state, finished.state]
+      end
+
+      def test_cancel_wakes_a_request_waiting_on_the_event_queue
+        adapter = RobotLab::A2A::RobotAdapter.new(MockRobot.new, interactive: :a2a_tool)
+        thread  = Thread.new { sleep }
+        entry   = RobotLab::A2A::Registry::Entry.new(thread: thread, event_queue: Queue.new, answer_queue: Queue.new)
+        RobotLab::A2A::Registry.register('cancel-2', entry)
+
+        adapter.cancel(MockContext.new(task: MockTask.new('cancel-2'), message: MockMessage.new('x')))
+
+        assert_equal({ type: :stopped }, entry.event_queue.pop(timeout: 1))
+      ensure
+        thread&.kill
+      end
+
       def test_cancel_with_no_registered_entry_does_not_raise
         adapter = RobotLab::A2A::RobotAdapter.new(MockRobot.new, interactive: :none)
         task    = MockTask.new('no-such')
@@ -296,8 +335,7 @@ module RobotLab
         adapter.call(ctx)
 
         assert_equal :completed, task.state
-        assert_equal 2, ctx.emissions.size
-        assert ctx.emissions.last[:final]
+        assert_equal [:running, *task.artifacts, :completed], ctx.emissions
       end
 
       def test_done_path_restores_tools
@@ -357,8 +395,7 @@ module RobotLab
         adapter.call(ctx)
 
         assert_equal :input_required, task.state
-        assert_equal 2, ctx.emissions.size
-        assert ctx.emissions.last[:final]
+        assert_equal %i[running input_required], ctx.emissions
         refute_nil RobotLab::A2A::Registry.fetch('a2a-ask-1')
       ensure
         cleanup_thread('a2a-ask-1')
@@ -394,7 +431,7 @@ module RobotLab
         adapter.call(resume_ctx)
 
         assert_equal :completed, task.state
-        assert resume_ctx.emissions.last[:final]
+        assert_equal task.state, resume_ctx.emissions.last
       end
 
       def test_resume_without_active_session_fails_task
@@ -408,7 +445,7 @@ module RobotLab
         assert_equal :failed, task.state
         assert_instance_of ::A2A::Models::Message, task.last_message
         assert_match 'No active session', task.last_message.text_content
-        assert ctx.emissions.last[:final]
+        assert_equal task.state, ctx.emissions.last
       end
 
       # --- :error path ---
@@ -424,7 +461,7 @@ module RobotLab
         assert_equal :failed, task.state
         assert_instance_of ::A2A::Models::Message, task.last_message
         assert_match 'simulated robot error', task.last_message.text_content
-        assert ctx.emissions.last[:final]
+        assert_equal task.state, ctx.emissions.last
       end
 
       private
@@ -466,7 +503,7 @@ module RobotLab
         adapter.call(ctx)
 
         assert_equal :completed, task.state
-        assert ctx.emissions.last[:final]
+        assert_equal task.state, ctx.emissions.last
       end
 
       def test_done_path_clears_io_after_teardown
@@ -594,15 +631,14 @@ module RobotLab
         assert_equal 'bare',          adapter.send(:extract_reply, 'bare')
       end
 
-      def test_call_emits_status_twice
+      def test_call_emits_the_reply_before_the_final_status
         adapter = RobotLab::A2A::NetworkAdapter.new(MockNetwork.new, interactive: :none)
         task    = MockTask.new('net-2')
         ctx     = MockContext.new(task: task, message: MockMessage.new('go'))
 
         adapter.call(ctx)
 
-        assert_equal 2, ctx.emissions.size
-        assert ctx.emissions.last[:final]
+        assert_equal [:running, *task.artifacts, :completed], ctx.emissions
       end
     end
   end
